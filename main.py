@@ -1,3 +1,4 @@
+import time
 import cv2
 from ultralytics import YOLO
 
@@ -29,6 +30,10 @@ if not cap.isOpened():
     print("Error: Could not open camera.")
     exit()
 
+last_alert_time = 0
+ALERT_COOLDOWN = 5  # seconds between console alerts
+CONFIDENCE_THRESHOLD = 0.5 # only alerts when above threshold
+
 while True:
     ret, frame = cap.read()
     if not ret:
@@ -47,11 +52,13 @@ while True:
             class_name = CLASS_NAMES[class_id]
             confidence = float(box.conf[0])
 
-            if class_name == user_input:
-                # Print alert
-                print(f"[ALERT] Detected: {class_name} (confidence: {confidence:.2f})")
+            if class_name == user_input and confidence > CONFIDENCE_THRESHOLD:
+                # Print alert (throttled to once every 5 seconds)
+                if time.time() - last_alert_time >= ALERT_COOLDOWN:
+                    print(f"[ALERT] Detected: {class_name} (confidence: {confidence:.2f})")
+                    last_alert_time = time.time()
 
-                # Draw bounding box
+                # Draw bounding box (every frame, regardless of cooldown)
                 x1, y1, x2, y2 = map(int, box.xyxy[0])
                 cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 0, 255), 2)
                 label = f"{class_name} {confidence:.2f}"
